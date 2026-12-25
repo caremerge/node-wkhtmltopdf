@@ -2,13 +2,7 @@ var spawn = require('child_process').spawn;
 var slang = require('slang');
 var _ = require('underscore');
 
-function quote(val) {
-  // escape and quote the value if it is a string and this isn't windows
-  if (typeof val === 'string' && process.platform !== 'win32')
-    val = '"' + val.replace(/(["\\$`])/g, '\\$1') + '"';
-    
-  return val;
-}
+var OPTION_NAME = /^\w[\w-]*$/;
 
 function wkhtmltopdf(input, options, callback) {
   if (!options) {
@@ -26,7 +20,7 @@ function wkhtmltopdf(input, options, callback) {
 
   if (options.rawArgs && options.rawArgs.length) {
     options.rawArgs.forEach(function(arg) {
-      args.push(quote(arg));
+      args.push(String(arg));
     });
   }
   else {
@@ -61,6 +55,10 @@ function wkhtmltopdf(input, options, callback) {
         return false;
       }
           
+      if (!OPTION_NAME.test(key)) {
+        throw new Error('Invalid wkhtmltopdf option name: ' + JSON.stringify(key));
+      }
+
       if (key !== 'toc' && key !== 'cover' && key !== 'page') {
         key = key.length === 1 ? '-' + key : '--' + slang.dasherize(key);
       }
@@ -71,21 +69,23 @@ function wkhtmltopdf(input, options, callback) {
         
       if (Array.isArray(val)) {
         val.forEach(function(valPart) {
-          args.push(quote(valPart));
+          args.push(String(valPart));
         });
       } else if (typeof val !== 'boolean') {
-        args.push(quote(val));
+        args.push(String(val));
       }
     });
     var isUrl = /^(https?|file):\/\//.test(input);
-    args.push(isUrl ? quote(input) : '-');    // stdin if HTML given directly
-    args.push(output ? quote(output) : '-');  // stdout if no output file  
+    args.push(isUrl ? input : '-');      // stdin if HTML given directly
+    args.push(output ? String(output) : '-');  // stdout if no output file
   } 
   if (process.platform === 'win32') {
     var child = spawn(args[0], args.slice(1));
   } else {
-    // this nasty business prevents piping problems on linux
-    var child = spawn('/bin/sh', ['-c', args.join(' ') + ' | cat']);
+    // this nasty business prevents piping problems on linux.
+    // Only the configured command is parsed by the shell; every argument is
+    // handed over as a positional parameter so it is never interpreted.
+    var child = spawn('/bin/sh', ['-c', args[0] + ' "$@" | cat', 'sh'].concat(args.slice(1)));
   }
   
   // call the callback with null error when the process exits successfully

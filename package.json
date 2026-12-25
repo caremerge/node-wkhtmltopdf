@@ -7,6 +7,9 @@
     "email": "devongovett@gmail.com",
     "url": "http://badassjs.com/"
   },
+  "scripts": {
+    "test": "node --test"
+  },
   "engines": {
     "node": ">=0.6"
   },
